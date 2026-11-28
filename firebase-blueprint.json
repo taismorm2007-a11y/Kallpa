@@ -1,0 +1,609 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Public-safe workspace profile and preferences for an authenticated entrepreneur.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9._\\-]+$"
+        },
+        "nombre": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "negocio": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "ciudad": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "tipoEmprendimiento": {
+          "type": "string",
+          "enum": ["comida", "ropa", "calzado", "otros"]
+        },
+        "regimenSugerido": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "whatsappAutorizado": {
+          "type": "boolean"
+        },
+        "ultimoArchivoWhatsapp": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "nombre",
+        "negocio",
+        "ciudad",
+        "tipoEmprendimiento",
+        "regimenSugerido",
+        "onboardingCompleted",
+        "whatsappAutorizado",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document storing the authenticated user's email address.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "BusinessRecord": {
+      "title": "BusinessRecord",
+      "description": "Income, cash payment, transfer payment, or business sale record belonging to a user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fechaISO": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "hora": {
+          "type": "string",
+          "maxLength": 5
+        },
+        "fuente": {
+          "type": "string",
+          "enum": ["texto", "voz", "cuadernillo", "boton", "whatsapp_txt", "webhook"]
+        },
+        "metodoPago": {
+          "type": "string",
+          "enum": ["efectivo", "transferencia", "otro"]
+        },
+        "clienteNombre": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "producto": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "ventas": {
+          "type": "number"
+        },
+        "gastos": {
+          "type": "number"
+        },
+        "gananciaNeta": {
+          "type": "number"
+        },
+        "horasTrabajo": {
+          "type": "number"
+        },
+        "horasCuidado": {
+          "type": "number"
+        },
+        "gananciaPorHora": {
+          "type": "number"
+        },
+        "semaforo": {
+          "type": "string",
+          "enum": ["verde", "ambar", "rojo"]
+        },
+        "textoOriginal": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "notas": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "fechaISO",
+        "hora",
+        "fuente",
+        "metodoPago",
+        "producto",
+        "ventas",
+        "gastos",
+        "gananciaNeta",
+        "horasTrabajo",
+        "horasCuidado",
+        "gananciaPorHora",
+        "semaforo",
+        "textoOriginal",
+        "createdAt"
+      ]
+    },
+    "SavedQuote": {
+      "title": "SavedQuote",
+      "description": "Recipe and pricing quote ordered by business type.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fechaISO": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "tipoEmprendimiento": {
+          "type": "string",
+          "enum": ["comida", "ropa", "calzado", "otros"]
+        },
+        "nombreProducto": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "unidadTrabajo": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "cantidadProducida": {
+          "type": "number"
+        },
+        "costoHoraTrabajo": {
+          "type": "number"
+        },
+        "horasTrabajo": {
+          "type": "number"
+        },
+        "costoManoObra": {
+          "type": "number"
+        },
+        "costoMateriales": {
+          "type": "number"
+        },
+        "costoBaseTotal": {
+          "type": "number"
+        },
+        "margenNegocioPct": {
+          "type": "number"
+        },
+        "montoMargen": {
+          "type": "number"
+        },
+        "precioSugeridoTotal": {
+          "type": "number"
+        },
+        "precioSugeridoPorUnidad": {
+          "type": "number"
+        },
+        "gananciaTotalConPrecioSugerido": {
+          "type": "number"
+        },
+        "gananciaPorHoraEfectiva": {
+          "type": "number"
+        },
+        "semaforo": {
+          "type": "string",
+          "enum": ["verde", "ambar", "rojo"]
+        },
+        "materiales": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "fechaISO",
+        "tipoEmprendimiento",
+        "nombreProducto",
+        "unidadTrabajo",
+        "cantidadProducida",
+        "costoHoraTrabajo",
+        "horasTrabajo",
+        "costoManoObra",
+        "costoMateriales",
+        "costoBaseTotal",
+        "margenNegocioPct",
+        "montoMargen",
+        "precioSugeridoTotal",
+        "precioSugeridoPorUnidad",
+        "gananciaTotalConPrecioSugerido",
+        "gananciaPorHoraEfectiva",
+        "semaforo",
+        "materiales",
+        "createdAt"
+      ]
+    },
+    "ChatMessageDoc": {
+      "title": "ChatMessageDoc",
+      "description": "Persisted chat interaction message for the authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sender": {
+          "type": "string",
+          "enum": ["user", "kallpa"]
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "inputType": {
+          "type": "string",
+          "enum": ["text", "audio", "image", "button"]
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "transcript": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "audioDurationSec": {
+          "type": "number"
+        },
+        "buttons": {
+          "type": "array"
+        },
+        "semaforoBadge": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "sender", "timestamp", "inputType", "text", "createdAt"]
+    },
+    "SemanaDayDoc": {
+      "title": "SemanaDayDoc",
+      "description": "Weekly calendar block allocation for a specific day.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderIndex": {
+          "type": "number"
+        },
+        "dia": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "fechaLabel": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "manana": {
+          "type": "string",
+          "enum": ["vacio", "trabajo", "cuidado", "descanso"]
+        },
+        "tarde": {
+          "type": "string",
+          "enum": ["vacio", "trabajo", "cuidado", "descanso"]
+        },
+        "noche": {
+          "type": "string",
+          "enum": ["vacio", "trabajo", "cuidado", "descanso"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "orderIndex",
+        "dia",
+        "fechaLabel",
+        "manana",
+        "tarde",
+        "noche",
+        "updatedAt"
+      ]
+    },
+    "MinkaShiftDoc": {
+      "title": "MinkaShiftDoc",
+      "description": "Community care-exchange shift created or reserved by the user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vecina": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "zona": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "dia": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "horario": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "horas": {
+          "type": "number"
+        },
+        "tipo": {
+          "type": "string",
+          "enum": ["ofrece", "solicita"]
+        },
+        "estado": {
+          "type": "string",
+          "enum": ["disponible", "reservado"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "vecina",
+        "zona",
+        "dia",
+        "horario",
+        "horas",
+        "tipo",
+        "estado",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RespiroCheckinDoc": {
+      "title": "RespiroCheckinDoc",
+      "description": "Wellbeing check-in entry.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fechaISO": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "animo": {
+          "type": "string",
+          "enum": ["bien", "cansada", "agotada"]
+        },
+        "horasCuidado": {
+          "type": "number"
+        },
+        "sugerencia": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "fechaISO", "animo", "horasCuidado", "sugerencia", "createdAt"]
+    },
+    "WhatsAppClientMsgDoc": {
+      "title": "WhatsAppClientMsgDoc",
+      "description": "Filtered WhatsApp message from a contact whose username contains 'cliente'.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fechaTexto": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "horaTexto": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "fechaISO": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "usuario": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "mensaje": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "esTransferencia": {
+          "type": "boolean"
+        },
+        "montoDetectado": {
+          "type": "number"
+        },
+        "medioTransferencia": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "agregadoAIngresos": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "fechaTexto",
+        "horaTexto",
+        "fechaISO",
+        "usuario",
+        "mensaje",
+        "esTransferencia",
+        "montoDetectado",
+        "agregadoAIngresos",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserDraftsDoc": {
+      "title": "UserDraftsDoc",
+      "description": "Pending confirmation and quote draft state for chat continuity.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hasPendingConfirmation": {
+          "type": "boolean"
+        },
+        "hasPendingQuoteDraft": {
+          "type": "boolean"
+        },
+        "pendingConfirmationJson": {
+          "type": "object"
+        },
+        "pendingQuoteDraftJson": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "hasPendingConfirmation",
+        "hasPendingQuoteDraft",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Authenticated user's business profile and settings."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII (email) accessible exclusively by the authenticated owner."
+    },
+    "/users/{userId}/records/{recordId}": {
+      "schema": { "$ref": "#/entities/BusinessRecord" },
+      "description": "User's business sales, cash payments, and WhatsApp transfer incomes."
+    },
+    "/users/{userId}/quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/SavedQuote" },
+      "description": "User's saved recipe and product pricing quotes."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageDoc" },
+      "description": "User's persisted chat messages."
+    },
+    "/users/{userId}/semana/{dayId}": {
+      "schema": { "$ref": "#/entities/SemanaDayDoc" },
+      "description": "User's weekly schedule blocks."
+    },
+    "/users/{userId}/minkaShifts/{shiftId}": {
+      "schema": { "$ref": "#/entities/MinkaShiftDoc" },
+      "description": "User's Red Minka shifts."
+    },
+    "/users/{userId}/respiroHistory/{checkinId}": {
+      "schema": { "$ref": "#/entities/RespiroCheckinDoc" },
+      "description": "User's Respiro wellbeing check-ins."
+    },
+    "/users/{userId}/whatsappMessages/{msgId}": {
+      "schema": { "$ref": "#/entities/WhatsAppClientMsgDoc" },
+      "description": "Filtered WhatsApp messages containing 'cliente' in sender."
+    },
+    "/users/{userId}/drafts/{draftId}": {
+      "schema": { "$ref": "#/entities/UserDraftsDoc" },
+      "description": "Pending draft states for notebook confirmation or quote completion."
+    }
+  }
+}

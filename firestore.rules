@@ -1,0 +1,437 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        || existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (No existing() or diff() inside helpers)
+    // -------------------------------------------------------------------------
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'nombre', 'negocio', 'ciudad', 'tipoEmprendimiento',
+          'regimenSugerido', 'onboardingCompleted', 'whatsappAutorizado',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'username', 'nombre', 'negocio', 'ciudad', 'tipoEmprendimiento',
+          'regimenSugerido', 'onboardingCompleted', 'whatsappAutorizado',
+          'ultimoArchivoWhatsapp', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid.size() <= 128 && data.uid == userId
+        && (!('username' in data) || (data.username is string && data.username.size() >= 3 && data.username.size() <= 40 && data.username.matches('^[a-zA-Z0-9._-]+$')))
+        && data.nombre is string && data.nombre.size() <= 60
+        && data.negocio is string && data.negocio.size() <= 80
+        && data.ciudad is string && data.ciudad.size() <= 60
+        && data.tipoEmprendimiento in ['comida', 'ropa', 'calzado', 'otros']
+        && data.regimenSugerido is string && data.regimenSugerido.size() <= 100
+        && data.onboardingCompleted is bool
+        && data.whatsappAutorizado is bool
+        && (!('ultimoArchivoWhatsapp' in data) || (data.ultimoArchivoWhatsapp is string && data.ultimoArchivoWhatsapp.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() <= 128 && data.uid == userId
+        && data.email is string && data.email.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidBusinessRecord(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'fechaISO', 'hora', 'fuente', 'metodoPago', 'producto',
+          'ventas', 'gastos', 'gananciaNeta', 'horasTrabajo', 'horasCuidado',
+          'gananciaPorHora', 'semaforo', 'textoOriginal', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'fechaISO', 'hora', 'fuente', 'metodoPago', 'clienteNombre',
+          'producto', 'ventas', 'gastos', 'gananciaNeta', 'horasTrabajo',
+          'horasCuidado', 'gananciaPorHora', 'semaforo', 'textoOriginal',
+          'notas', 'createdAt'
+        ])
+        && data.uid is string && data.uid.size() <= 128 && data.uid == userId
+        && data.fechaISO is string && data.fechaISO.size() == 10 && data.fechaISO.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.hora is string && data.hora.size() <= 5
+        && data.fuente in ['texto', 'voz', 'cuadernillo', 'boton', 'whatsapp_txt', 'webhook']
+        && data.metodoPago in ['efectivo', 'transferencia', 'otro']
+        && (!('clienteNombre' in data) || (data.clienteNombre is string && data.clienteNombre.size() <= 80))
+        && data.producto is string && data.producto.size() <= 80
+        && data.ventas is number && data.ventas >= 0
+        && data.gastos is number && data.gastos >= 0
+        && data.gananciaNeta is number
+        && data.horasTrabajo is number && data.horasTrabajo >= 0
+        && data.horasCuidado is number && data.horasCuidado >= 0
+        && data.gananciaPorHora is number
+        && data.semaforo in ['verde', 'ambar', 'rojo']
+        && data.textoOriginal is string && data.textoOriginal.size() <= 1000
+        && (!('notas' in data) || (data.notas is string && data.notas.size() <= 200))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedQuote(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'fechaISO', 'tipoEmprendimiento', 'nombreProducto',
+          'unidadTrabajo', 'cantidadProducida', 'costoHoraTrabajo',
+          'horasTrabajo', 'costoManoObra', 'costoMateriales', 'costoBaseTotal',
+          'margenNegocioPct', 'montoMargen', 'precioSugeridoTotal',
+          'precioSugeridoPorUnidad', 'gananciaTotalConPrecioSugerido',
+          'gananciaPorHoraEfectiva', 'semaforo', 'materiales', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'fechaISO', 'tipoEmprendimiento', 'nombreProducto',
+          'unidadTrabajo', 'cantidadProducida', 'costoHoraTrabajo',
+          'horasTrabajo', 'costoManoObra', 'costoMateriales', 'costoBaseTotal',
+          'margenNegocioPct', 'montoMargen', 'precioSugeridoTotal',
+          'precioSugeridoPorUnidad', 'gananciaTotalConPrecioSugerido',
+          'gananciaPorHoraEfectiva', 'semaforo', 'materiales', 'createdAt'
+        ])
+        && data.uid is string && data.uid.size() <= 128 && data.uid == userId
+        && data.fechaISO is string && data.fechaISO.size() <= 10
+        && data.tipoEmprendimiento in ['comida', 'ropa', 'calzado', 'otros']
+        && data.nombreProducto is string && data.nombreProducto.size() <= 80
+        && data.unidadTrabajo is string && data.unidadTrabajo.size() <= 40
+        && data.cantidadProducida is number && data.cantidadProducida > 0
+        && data.costoHoraTrabajo is number && data.costoHoraTrabajo >= 0
+        && data.horasTrabajo is number && data.horasTrabajo >= 0
+        && data.costoManoObra is number && data.costoManoObra >= 0
+        && data.costoMateriales is number && data.costoMateriales >= 0
+        && data.costoBaseTotal is number && data.costoBaseTotal >= 0
+        && data.margenNegocioPct is number && data.margenNegocioPct >= 0 && data.margenNegocioPct <= 200
+        && data.montoMargen is number && data.montoMargen >= 0
+        && data.precioSugeridoTotal is number && data.precioSugeridoTotal >= 0
+        && data.precioSugeridoPorUnidad is number && data.precioSugeridoPorUnidad >= 0
+        && data.gananciaTotalConPrecioSugerido is number
+        && data.gananciaPorHoraEfectiva is number
+        && data.semaforo in ['verde', 'ambar', 'rojo']
+        && data.materiales is list && data.materiales.size() <= 25
+        && (data.materiales.size() == 0 || data.materiales[0] is map)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.keys().hasAll(['uid', 'sender', 'timestamp', 'inputType', 'text', 'createdAt'])
+        && data.keys().hasOnly([
+          'uid', 'sender', 'timestamp', 'inputType', 'text',
+          'transcript', 'audioDurationSec', 'buttons', 'semaforoBadge', 'createdAt'
+        ])
+        && data.uid is string && data.uid.size() <= 128 && data.uid == userId
+        && data.sender in ['user', 'kallpa']
+        && data.timestamp is string && data.timestamp.size() <= 10
+        && data.inputType in ['text', 'audio', 'image', 'button']
+        && data.text is string && data.text.size() <= 2000
+        && (!('transcript' in data) || (data.transcript is string && data.transcript.size() <= 2000))
+        && (!('audioDurationSec' in data) || (data.audioDurationSec is number && data.audioDurationSec >= 0))
+        && (!('buttons' in data) || (data.buttons is list && data.buttons.size() <= 3 && (data.buttons.size() == 0 || data.buttons[0] is map)))
+        && (!('semaforoBadge' in data) || data.semaforoBadge is map)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSemanaDay(data, userId) {
+      return data.keys().hasAll(['uid', 'orderIndex', 'dia', 'fechaLabel', 'manana', 'tarde', 'noche', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'orderIndex', 'dia', 'fechaLabel', 'manana', 'tarde', 'noche', 'updatedAt'])
+        && data.uid is string && data.uid.size() <= 128 && data.uid == userId
+        && data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 6
+        && data.dia is string && data.dia.size() <= 10
+        && data.fechaLabel is string && data.fechaLabel.size() <= 20
+        && data.manana in ['vacio', 'trabajo', 'cuidado', 'descanso']
+        && data.tarde in ['vacio', 'trabajo', 'cuidado', 'descanso']
+        && data.noche in ['vacio', 'trabajo', 'cuidado', 'descanso']
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidMinkaShift(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'vecina', 'zona', 'dia', 'horario', 'horas',
+          'tipo', 'estado', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'vecina', 'zona', 'dia', 'horario', 'horas',
+          'tipo', 'estado', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid.size() <= 128 && data.uid == userId
+        && data.vecina is string && data.vecina.size() >= 1 && data.vecina.size() <= 60
+        && data.zona is string && data.zona.size() <= 60
+        && data.dia is string && data.dia.size() >= 1 && data.dia.size() <= 20
+        && data.horario is string && data.horario.size() >= 1 && data.horario.size() <= 30
+        && data.horas is number && data.horas > 0 && data.horas <= 24
+        && data.tipo in ['ofrece', 'solicita']
+        && data.estado in ['disponible', 'reservado']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidRespiroCheckin(data, userId) {
+      return data.keys().hasAll(['uid', 'fechaISO', 'animo', 'horasCuidado', 'sugerencia', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'fechaISO', 'animo', 'horasCuidado', 'sugerencia', 'createdAt'])
+        && data.uid is string && data.uid.size() <= 128 && data.uid == userId
+        && data.fechaISO is string && data.fechaISO.size() <= 10
+        && data.animo in ['bien', 'cansada', 'agotada']
+        && data.horasCuidado is number && data.horasCuidado >= 0
+        && data.sugerencia is string && data.sugerencia.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWhatsAppMsg(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'fechaTexto', 'horaTexto', 'fechaISO', 'usuario', 'mensaje',
+          'esTransferencia', 'montoDetectado', 'agregadoAIngresos', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'fechaTexto', 'horaTexto', 'fechaISO', 'usuario', 'mensaje',
+          'esTransferencia', 'montoDetectado', 'medioTransferencia',
+          'agregadoAIngresos', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid.size() <= 128 && data.uid == userId
+        && data.fechaTexto is string && data.fechaTexto.size() <= 20
+        && data.horaTexto is string && data.horaTexto.size() <= 10
+        && data.fechaISO is string && data.fechaISO.size() <= 10
+        && data.usuario is string && data.usuario.size() <= 80
+        && data.mensaje is string && data.mensaje.size() <= 1500
+        && data.esTransferencia is bool
+        && data.montoDetectado is number && data.montoDetectado >= 0
+        && (!('medioTransferencia' in data) || (data.medioTransferencia is string && data.medioTransferencia.size() <= 40))
+        && data.agregadoAIngresos is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidDraftState(data, userId) {
+      return data.keys().hasAll(['uid', 'hasPendingConfirmation', 'hasPendingQuoteDraft', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'hasPendingConfirmation', 'hasPendingQuoteDraft',
+          'pendingConfirmationJson', 'pendingQuoteDraftJson', 'updatedAt'
+        ])
+        && data.uid is string && data.uid.size() <= 128 && data.uid == userId
+        && data.hasPendingConfirmation is bool
+        && data.hasPendingQuoteDraft is bool
+        && (!('pendingConfirmationJson' in data) || data.pendingConfirmationJson is map)
+        && (!('pendingQuoteDraftJson' in data) || data.pendingQuoteDraftJson is map)
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // -------------------------------------------------------------------------
+    // User Workspace Root & Subcollections (Strictly Verified Owner-Scoped)
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'username', 'nombre', 'negocio', 'ciudad', 'tipoEmprendimiento',
+            'regimenSugerido', 'onboardingCompleted', 'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'whatsappAutorizado', 'ultimoArchivoWhatsapp', 'updatedAt'
+          ])
+        );
+
+      allow delete: if false;
+
+      // Isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(docId) && docId == 'info';
+        allow list: if false;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isValidPrivateInfo(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isValidPrivateInfo(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /records/{recordId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(recordId)
+          && isValidBusinessRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(recordId) && parentUserExists(userId);
+      }
+
+      match /quotes/{quoteId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(quoteId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(quoteId)
+          && isValidSavedQuote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(quoteId) && parentUserExists(userId);
+      }
+
+      match /messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(messageId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(messageId) && parentUserExists(userId);
+      }
+
+      match /semana/{dayId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(dayId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(dayId)
+          && isValidSemanaDay(incoming(), userId)
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(dayId)
+          && isValidSemanaDay(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().orderIndex == existing().orderIndex
+          && incoming().dia == existing().dia
+          && incoming().diff(existing()).affectedKeys().hasOnly(['manana', 'tarde', 'noche', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(dayId) && parentUserExists(userId);
+      }
+
+      match /minkaShifts/{shiftId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(shiftId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(shiftId)
+          && isValidMinkaShift(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(shiftId)
+          && isValidMinkaShift(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['estado', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(shiftId) && parentUserExists(userId);
+      }
+
+      match /respiroHistory/{checkinId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(checkinId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(checkinId)
+          && isValidRespiroCheckin(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(checkinId) && parentUserExists(userId);
+      }
+
+      match /whatsappMessages/{msgId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(msgId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(msgId)
+          && isValidWhatsAppMsg(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(msgId)
+          && isValidWhatsAppMsg(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['agregadoAIngresos', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(msgId) && parentUserExists(userId);
+      }
+
+      match /drafts/{draftId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(draftId) && draftId == 'state';
+        allow list: if false;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(draftId)
+          && draftId == 'state'
+          && isValidDraftState(incoming(), userId)
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(draftId)
+          && draftId == 'state'
+          && isValidDraftState(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'hasPendingConfirmation', 'hasPendingQuoteDraft',
+            'pendingConfirmationJson', 'pendingQuoteDraftJson', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(draftId) && draftId == 'state' && parentUserExists(userId);
+      }
+    }
+  }
+}

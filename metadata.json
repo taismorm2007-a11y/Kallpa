@@ -1,0 +1,6 @@
+{
+  "name": "Kallpa",
+  "description": "Asistente por WhatsApp y panel web para emprendedoras: registra ventas por voz, texto o foto de cuadernillo, calcula ganancia neta por hora en código y cuida tu bienestar.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
